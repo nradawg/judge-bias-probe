@@ -1,0 +1,22 @@
+{
+  "name": "judge-bias-probe",
+  "version": "0.1.0",
+  "description": "Measure and neutralize position, verbosity, and self-preference bias in pairwise judges. Item-level statistics that refuse to double count the swapped run, and a flip rate that is a hard gate instead of a tie.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": { "build": "tsc", "prepack": "npm run build", "test": "vitest run" },
+  "keywords": ["llm", "judge", "eval", "bias", "pairwise", "statistics"],
+  "author": "Nick Raddon",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/nradawg/judge-bias-probe.git" },
+  "engines": { "node": ">=18" },
+  "devDependencies": { "typescript": "^5.5.0", "vitest": "^2.0.0" }
+}
