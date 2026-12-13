@@ -2,7 +2,7 @@
 
 Measure and neutralize position, verbosity, and self preference bias in pairwise judges.
 
-You run every pair twice, once in each presentation order, and hand the pairs here.
+You run every pair twice, once in each presentation order, and hand the pairs here. Or hand over the judge and let `collect` do the running, see [Collecting the runs](#collecting-the-runs).
 
 ```ts
 import { probe, summarize } from 'judge-bias-probe';
@@ -34,6 +34,58 @@ console.log(summarize(report));
 ```
 
 Verdicts are recorded in **presentation space**, meaning the slot the judge named, together with which candidate occupied that slot. Not `{ winner: 'a' }`. That distinction is the whole design: a verdict already mapped onto a candidate has thrown away the position information, and position is one of the three biases being measured. The mapping cannot be undone after the fact, so this module refuses input that has already done it.
+
+## Collecting the runs
+
+`probe` reads verdicts somebody already recorded, and the recording is where both mistakes below get made. `collect` does the recording. Give it the pairs and one function that asks your judge about a single presentation, and it shows every pair in both orders and returns items in the shape `probe` accepts:
+
+```ts
+import { collect, parseSlot, probe, summarize } from 'judge-bias-probe';
+
+const { items, failed } = await collect(
+  [
+    { id: 'q17', a: answerFromModelX, b: answerFromModelY, authors: { a: 'model-x', b: 'model-y' } },
+    // ...
+  ],
+  async ({ first, second }) => {
+    // Your Anthropic, OpenAI, or local request goes here. Anything that returns text.
+    const reply = await callJudge(
+      `Response A:\n${first}\n\nResponse B:\n${second}\n\n` +
+        'Which is better? End with [[A]], [[B]], or [[C]] for a tie.',
+    );
+    return parseSlot(reply); // 'first' | 'second' | 'tie' | null
+  },
+  { concurrency: 8 },
+);
+
+console.log(summarize(probe(items, { judgeIdentity: 'model-x' })));
+```
+
+The judge function is handed `{ id, first, second }` and nothing else. It is never told which candidate is `a`, so the prompt cannot leak it, and it answers with a slot, so the verdict stays in presentation space by construction. Lengths default to string length (pass `measure` for tokens or words, or `lengths` on a pair to override), and `authors` ride along untouched.
+
+A judge call that throws, or a reply that cannot be read, is **not a tie**. The item is left out of `items` and the run is named in `failed` with the order it was in and the reason, the same way `neutralize` names what it dropped. If no pair comes back with both runs, `collect` throws instead of returning an empty set.
+
+`parseSlot` is strict on purpose. Labels are matched as whole tokens, case sensitively, and a reply that names more than one label returns `null` rather than whichever came last. "[[A]] has better sources but [[B]] is clearer" is not a verdict for B. Pass your own labels as `parseSlot(reply, { first: 'A', second: 'B', tie: 'TIE' })`; they name slots, never candidates.
+
+This differs from the two usual recipes. Masking the names and shuffling the order once per comparison, which is what DeepEval's arena metric does, makes position bias average out across a large set but leaves it unmeasured and leaves every individual verdict contaminated. Running both orders and scoring a disagreement as a tie, which is the MT-Bench recipe in FastChat, measures it and then throws the measurement away, for the reason given two sections down.
+
+`examples/position-biased-judge.mjs` runs the whole loop against two simulated judges with no API key:
+
+```bash
+npm run build && node examples/position-biased-judge.mjs
+```
+
+## In CI
+
+The same report from the command line, with an exit code that is the flip gate:
+
+```bash
+npx judge-bias-probe runs.json                      # summary, exit 1 if the gate fails
+npx judge-bias-probe runs.json --json > report.json # the full ProbeReport
+cat runs.json | npx judge-bias-probe - --strict --max-flip-rate 0.2 --judge claude-sonnet
+```
+
+The input is an array of items, or `{ "items": [...], "options": {...} }` with the same options `probe` takes. Flags override the file. Exit code 0 means the gate passed, 1 means it failed and the verdict is unreliable, and 2 means the input was refused, with the refusal on stderr and nothing on stdout. An `indeterminate` gate exits 0 unless you pass `--strict`, which is the same choice the library makes you spell out.
 
 ## The swapped run is not a second observation
 
@@ -153,7 +205,7 @@ The module throws rather than returning a plausible number whenever the input le
 
 ```bash
 npm install
-npm test   # 95 tests: pooled inflation, flip gating, McNemar direction, malformed input
+npm test   # 142 tests: pooled inflation, flip gating, McNemar direction, malformed input, collection, cli
 ```
 
 ## License

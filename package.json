@@ -11,7 +11,8 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "bin": { "judge-bias-probe": "./bin/judge-bias-probe.mjs" },
+  "files": ["dist", "bin", "README.md", "LICENSE"],
   "scripts": { "build": "tsc", "prepack": "npm run build", "test": "vitest run" },
   "keywords": ["llm", "judge", "eval", "bias", "pairwise", "statistics"],
   "author": "Nick Raddon",
