@@ -50,6 +50,19 @@ export {
 } from './verdict.js';
 
 export {
+  collect,
+  parseSlot,
+  type CollectOptions,
+  type CollectPair,
+  type CollectResult,
+  type FailedRun,
+  type FailureReason,
+  type Judge,
+  type Presentation,
+  type SlotLabels,
+} from './collect.js';
+
+export {
   neutralize,
   probe,
   summarize,
